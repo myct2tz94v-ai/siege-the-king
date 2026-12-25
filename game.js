@@ -16,12 +16,12 @@ const names = 'sword_n sword_f spear_n spear_f bow beast_a beast_b flag_n flag_f
 for (const n of names) { IMG[n] = new Image(); IMG[n].src = `sprites/${n}.png`; }
 
 let maxDpr = 2;
-let lv = 0, bests = [0, 0], cageHit = {}, castleHit = {};
+let lv = 0, bests = [0, 0, 0], cageHit = {}, castleHit = {};
 let g = newGame(), scene = 'title', st = 0, paused = false;   // title → intro → play → win/lose → end
 let fx = [], shake = 0, W = 800, H = 500, S = 1, DPR = 1, ground = null, sneakShown = 0;
 let muted = false, classic = false, seen = {};   // classic = 手繪原圖風
 const SIZE = { sword: .74, spear: .74, bow: .78, beast: .84, knight: .72, flag: .72 };
-try { bests = [+localStorage.siegeBest || 0, +localStorage.siegeBest2 || 0]; lv = localStorage.siegeLevel === '1' ? 1 : 0; g = newGame(lv); muted = localStorage.siegeMuted === '1'; classic = localStorage.siegeClassic === '1'; } catch {}
+try { bests = [+localStorage.siegeBest || 0, +localStorage.siegeBest2 || 0, +localStorage.siegeBest3 || 0]; lv = clamp(+localStorage.siegeLevel || 0, 0, 2) | 0; g = newGame(lv); muted = localStorage.siegeMuted === '1'; classic = localStorage.siegeClassic === '1'; } catch {}
 
 // ---------- 聲音 ----------
 let ac = null;
@@ -310,7 +310,7 @@ function ui() {
 }
 function cover(title, msg, btn, end, again, next) { $('next').hidden = !next; $('levels').hidden = next || again && paused; $('title').textContent = title; $('msg').textContent = msg; $('go').textContent = btn; $('again').hidden = !again; $('cover').className = end ? 'end' : ''; $('cover').hidden = false; }
 function start() {
-  g = newGame(lv); fx = []; sneakShown = 0; cageHit = {}; castleHit = {}; call('.call', false); seen = bests[0] ? { first: 1, farm: 1 } : {}; paused = false; $('cover').hidden = true; $('stars').hidden = true; setScene('intro'); $('hint').textContent = lv ? '第三軍被關起來了！' : '第三軍先衝了！'; hintT = lv ? 3 : 1.6;
+  g = newGame(lv); fx = []; sneakShown = 0; cageHit = {}; castleHit = {}; call('.call', false); seen = bests[0] ? { first: 1, farm: 1 } : {}; paused = false; $('cover').hidden = true; $('stars').hidden = true; setScene('intro'); $('hint').textContent = ['第三軍先衝了！', '第三軍被關起來了！', '大王要搶光我們的農田！'][lv]; hintT = lv ? 3 : 1.6;
 }
 function setPause(p) {
   if (scene !== 'play' || paused === p) return;
@@ -320,8 +320,8 @@ function finish() {
   setScene('end'); $('cover').hidden = false; let best = bests[lv]; const [s3, s2] = LEVELS[lv].stars;
   if (g.over === 'win') {
     const t = Math.round(g.t), n = t <= s3 ? 3 : t <= s2 ? 2 : 1, rec = best && t < best;
-    if (!best || t < best) { best = bests[lv] = t; try { localStorage[lv ? 'siegeBest2' : 'siegeBest'] = t; } catch {} }
-    cover(lv ? '第三軍得救了！' : '大王被打倒了！', `花了 ${t} 秒${rec ? '，破紀錄！' : n < 3 ? `，${n === 1 ? s2 : s3} 秒內可以拿 ${n + 1} 顆星` : '，太厲害了！'}`, '再玩一次', true, false, !lv);
+    if (!best || t < best) { best = bests[lv] = t; try { localStorage[['siegeBest', 'siegeBest2', 'siegeBest3'][lv]] = t; } catch {} }
+    cover(['大王被打倒了！', '第三軍得救了！', '農田守住了！'][lv], `花了 ${t} 秒${rec ? '，破紀錄！' : n < 3 ? `，${n === 1 ? s2 : s3} 秒內可以拿 ${n + 1} 顆星` : '，太厲害了！'}`, '再玩一次', true, false, lv < 2); if (lv < 2) $('next').textContent = `下一關：${LEVELS[lv + 1].name}`;
     $('stars').hidden = false; $('stars').innerHTML = [1, 2, 3].map(i => `<svg viewBox="0 0 24 24" class="${i <= n ? 'y' : ''}"><path d="M12 2.500l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg>`).join('');
   } else cover(g.why === 'castle' ? '城堡被打爆了！' : '大王還站著', g.why === 'castle' ? `大王還有 ${Math.max(1, Math.round(g.king.hp / g.king.max * 100))}% 的血。看到城堡閃紅光，快派兵去擋炸彈！` : `他只剩 ${Math.max(1, Math.round(g.king.hp / g.king.max * 100))}% 的血。${g.cages.length ? '先打開兩個牢籠，護罩才會消失！' : g.farms < 3 ? '下次先多請幾個農夫！' : '兩邊都派兵，趁他轉頭偷襲！'}`, '再打一次', true);
   showBest();
@@ -332,7 +332,7 @@ function step(dt) {
   st += dt;
   if (hintT > 0 && (hintT -= dt) <= 0) $('hint').textContent = '';
   if (scene === 'intro') {
-    if (lv) for (const [a, s] of [[.82, -1], [1.12, 1]]) if (st >= a && st - dt < a) { play('clang'); play('down'); shake = .35; puff(cageX(s), cageY(), 8, '#e9c08a'); }
+    if (lv === 1) for (const [a, s] of [[.82, -1], [1.12, 1]]) if (st >= a && st - dt < a) { play('clang'); play('down'); shake = .35; puff(cageX(s), cageY(), 8, '#e9c08a'); }
     if (!lv && st >= 1.55 && st - dt < 1.55) {
       play('swing'); shake = .5; fx.push({ k: 'slash', x: W / 2, y: gy() - 60 * S, r: 150 * S, side: -1, t: 0, life: .35 });
       TROOP.forEach(([n, dx, dy], i) => fx.push({ k: 'fly', n, u: i % 2 ? 'spear' : 'sword', x: W / 2 - 128 * S + dx * .8 * S, y: gy() + dy * S, h: (n === 'flag_t' ? 96 : 62) * S, flip: n === 'flag_t' || n === 'down3' ? 1 : -1, vx: -(170 + i * 60) * S, vy: -(330 + i * 50) * S, spin: -5 - i, t: 0, life: 1.9 }));
@@ -341,7 +341,7 @@ function step(dt) {
     if (st > 3) setScene('play');
   } else if (scene === 'play') {
     update(g, dt);
-    if (lv && g.t > .2) hint('cage', '先打破兩個牢籠，救出第三軍！', 5);
+    if (lv === 1 && g.t > .2) hint('cage', '先打破兩個牢籠，救出第三軍！', 5);
     if (!lv && g.t > .2 && !seen.first) { hint('first', '點兩邊最上面的兵，派他們去打大王', 60); call('[data-u=sword]', true); }
     if (g.t > 9 && g.farms === 1 && g.gold >= 50 && !seen.farm) { hint('farm', '多請農夫，錢會變多', 5); call('#hire', true); }
     g.ev.splice(0).forEach(handle);
@@ -399,13 +399,13 @@ $('go').onclick = () => { try { ac ||= new (window.AudioContext || window.webkit
 $('again').onclick = start;
 function setLevel(n) {
   lv = n; try { localStorage.siegeLevel = n; } catch {}
-  g = newGame(lv); fx = []; paused = false; $('game').classList.toggle('two', !!lv); $('third').hidden = !lv;
+  g = newGame(lv); fx = []; paused = false; $('game').classList.toggle('two', !!lv); $('game').classList.toggle('dusk', lv === 1); $('third').hidden = !lv;
   document.querySelectorAll('#levels button').forEach((b, i) => b.setAttribute('aria-pressed', i === lv));
   setScene('title'); $('stars').hidden = true; $('hint').textContent = '';
-  cover('圍攻大王', lv ? '第三軍被關起來了！打破兩個牢籠，\n救人夾攻大王。守好城堡，兩座都倒就輸了！' : '種田賺錢，派兵夾攻。\n大王打左邊，你就從右邊偷襲！', '開始進攻', false); showBest(); resize();
+  cover('圍攻大王', `第${'一二三'[lv]}關・${LEVELS[lv].name}\n` + ['種田賺錢，派兵夾攻。\n大王打左邊，你就從右邊偷襲！', '第三軍被關起來了！打破兩個牢籠，\n救人夾攻大王。守好城堡，兩座都倒就輸了！', '用手指點小王兵，別讓牠們砍農田。\n三軍一起進攻，也要守好城堡！'][lv], '開始進攻', false); showBest(); resize();
 }
 $('levels').onclick = e => { const b = e.target.closest('button'); if (b) setLevel(+b.dataset.l); };
-$('next').onclick = () => setLevel(1);
+$('next').onclick = () => setLevel(Math.min(2, lv + 1));
 $('pause').onclick = () => setPause(true);
 const mute = () => $('mute').classList.toggle('muted', muted); mute();
 $('mute').onclick = () => { muted = !muted; mute(); try { localStorage.siegeMuted = muted ? '1' : '0'; } catch {} };

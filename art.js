@@ -203,7 +203,7 @@ const Art = (() => {
   // ---- 大王：方頭、紅頭帶、笑臉照原圖，加上皇冠、鎧甲、披風 ----
   function king(c, x, y, s, o) {
     k = c; k.save(); k.translate(x, y); k.rotate(o.tilt || 0); k.scale(s * o.face, s); k.lineJoin = k.lineCap = 'round';
-    const b = o.bob || 0, [A, A2, A3] = o.lv ? ['#3d4668', '#252b47', '#7a88b8'] : ['#5b3f9e', '#38246e', '#8a6bd6'], w = o.wave || 0, lw = 5;
+    const b = o.bob || 0, [A, A2, A3] = [['#5b3f9e', '#38246e', '#8a6bd6'], ['#3d4668', '#252b47', '#7a88b8'], ['#8a2648', '#54142c', '#c95878']][o.lv || 0], w = o.wave || 0, lw = 5;
     if (o.mad && !o.dead) halo(0, -150, 210, '#ff3b2b', .45);
     P(`M-34 ${-204 + b}C-70 -150 -78 -70 ${-92 + w * 8} -14L${-62 + w * 5} -22L-44 -6L-20 -20L10 -8L30 ${-200 + b}z`, '#c2203a', '#7d1030', lw, -12, 0);
     for (const [x0, r] of [[-22, .05], [22, -.05]]) at(x0, -88, r, () => { P('M-17 0L17 0L15 52L-15 52z', A2, '#241650', lw); P('M-19 44L19 44L21 84Q34 86 34 90L-19 90z', A, A2, lw, -8, 0); P('M-19 44L19 44L19 54L-19 54z', GOLD, GOLD2, 4); });
@@ -263,10 +263,11 @@ const Art = (() => {
   function shot(c, x, y, s, side, dir) { stamp(c, baked('shot' + side, BOX.shot, () => { if (side === 1) halo(24, 0, 26, '#ff9a2b', .8); arrow(side); }), BOX.shot, x, y, s * dir, s); }
 
   // ---- 背景：晚霞、遠山、王城、戰場 ----
-  function scene(c, W, H, S, lv = 0) {
+  function scene(c, W, H, S, level = 0) {                     // 0 白天、1 黃昏、2 清晨的田野
+    const lv = level === 1, field = level === 2;
     k = c; k.lineJoin = k.lineCap = 'round'; const y = H * .6; let sd = 9; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
     const grad = (a, b, ...cs) => { const g = k.createLinearGradient(0, a, 0, b); cs.forEach((q, i) => g.addColorStop(i / (cs.length - 1), q)); return g; };
-    k.fillStyle = grad(0, y, ...(lv ? ['#3a3f93', '#b7609f', '#ffb27a'] : ['#2f8fc4', '#7fd0dc', '#ffe9b0'])); k.fillRect(0, 0, W, H);
+    k.fillStyle = grad(0, y, ...(lv ? ['#3a3f93', '#b7609f', '#ffb27a'] : field ? ['#4fb3e0', '#a8e3e6', '#fff3b8'] : ['#2f8fc4', '#7fd0dc', '#ffe9b0'])); k.fillRect(0, 0, W, H);
     halo(W * .82, H * .3, 150 * S, '#fff4c2', .9); k.fillStyle = '#fffbe3'; k.beginPath(); k.arc(W * .82, H * .3, 28 * S, 0, TAU); k.fill();
     const cloud = (x, cy, s) => { for (const [col, d] of (lv ? [['#8d5a9e', 4], ['#f3a6b0', 0]] : [['#cfeaf0', 4], ['#ffffff', 0]])) { k.fillStyle = col; k.beginPath(); for (const [a, b, r] of [[-34, 0, 14], [-14, -9, 20], [12, -6, 17], [34, 1, 12]]) { k.moveTo(x + a * s, cy + (b + d) * s); k.arc(x + a * s, cy + (b + d) * s, r * s, 0, TAU); } k.fill(); } };
     cloud(W * .2, H * .27, S); cloud(W * .64, H * .17, S * .7); cloud(W * .97, H * .42, S * .8);
@@ -275,9 +276,9 @@ const Art = (() => {
     k.save(); k.translate(W / 2, y + 6 * S); k.scale(S * 1.15, S * 1.15);           // 王城在大王背後
     for (const [x, w, h] of [[-122, 34, 92], [88, 34, 92], [-76, 40, 132], [38, 40, 132]]) { k.fillStyle = grad(-h, 0, ...(lv ? ['#4b3f7d', '#75609c'] : ['#8d86bd', '#b9b4d6'])); k.fillRect(x, -h, w, h); k.fillStyle = lv ? '#33295f' : '#6d64a5'; k.beginPath(); k.moveTo(x - 6, -h); k.lineTo(x + w / 2, -h - 38); k.lineTo(x + w + 6, -h); k.fill(); k.fillStyle = '#ffe08a'; k.fillRect(x + w / 2 - 4, -h + 20, 8, 14); k.fillStyle = '#c2405a'; k.beginPath(); k.moveTo(x + w / 2, -h - 54); k.lineTo(x + w / 2 + 18, -h - 48); k.lineTo(x + w / 2, -h - 42); k.fill(); }
     k.fillStyle = lv ? '#5e4f8c' : '#a59fcb'; k.fillRect(-124, -58, 248, 58); for (let x = -124; x < 120; x += 20) k.fillRect(x, -67, 11, 10); k.restore();
-    k.fillStyle = lv ? '#5a8f6d' : '#6dbb7a'; k.beginPath(); k.moveTo(0, H); for (let x = 0; x <= W + 8; x += 8) k.lineTo(x, y + 2 * S - 9 * S * Math.sin(x / W * 9 + 1)); k.lineTo(W, H); k.fill();
-    k.fillStyle = grad(y, H, ...(lv ? ['#eab072', '#cf8248'] : ['#f3cd77', '#e8a94c'])); k.beginPath(); k.moveTo(0, H); for (let x = 0; x <= W + 8; x += 8) k.lineTo(x, y + 20 * S - 5 * S * Math.sin(x / W * 14)); k.lineTo(W, H); k.fill();
-    k.fillStyle = '#d9953d66'; for (let i = 0; i < 26; i++) { const q = rnd(); k.beginPath(); k.ellipse(rnd() * W, y + (28 + q * 200) * S, (14 + rnd() * 34) * S * (.6 + q), 3.4 * S * (.6 + q), 0, 0, TAU); k.fill(); }
+    k.fillStyle = lv ? '#5a8f6d' : field ? '#4fae5e' : '#6dbb7a'; k.beginPath(); k.moveTo(0, H); for (let x = 0; x <= W + 8; x += 8) k.lineTo(x, y + 2 * S - 9 * S * Math.sin(x / W * 9 + 1)); k.lineTo(W, H); k.fill();
+    k.fillStyle = grad(y, H, ...(lv ? ['#eab072', '#cf8248'] : field ? ['#b9d96a', '#86b84a'] : ['#f3cd77', '#e8a94c'])); k.beginPath(); k.moveTo(0, H); for (let x = 0; x <= W + 8; x += 8) k.lineTo(x, y + 20 * S - 5 * S * Math.sin(x / W * 14)); k.lineTo(W, H); k.fill();
+    k.fillStyle = field ? '#6d9c3a55' : '#d9953d66'; for (let i = 0; i < 26; i++) { const q = rnd(); k.beginPath(); k.ellipse(rnd() * W, y + (28 + q * 200) * S, (14 + rnd() * 34) * S * (.6 + q), 3.4 * S * (.6 + q), 0, 0, TAU); k.fill(); }
     k.strokeStyle = '#4d9a55'; for (let i = 0; i < W * H / 9000; i++) { const q = rnd(), x = rnd() * W, gy = y + (22 + q * q * 210) * S; k.lineWidth = 2.4 * S; k.beginPath(); for (const a of [-5, 0, 5]) { k.moveTo(x, gy); k.quadraticCurveTo(x + a * .4 * S, gy - 6 * S, x + a * S, gy - (9 + q * 5) * S); } k.stroke(); }
     for (let i = 0; i < 9; i++) { const q = rnd(); at(rnd() * W, y + (30 + q * 170) * S, 0, () => P('M-14 0C-14 -10 -6 -15 2 -14C10 -13 15 -7 15 0z', '#c9b8a4', '#9a8573', 2.4), S * (.4 + q * .5)); }
   }

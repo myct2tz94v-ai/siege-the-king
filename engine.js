@@ -23,8 +23,9 @@ const RULES = {
   king: { idle: 1.3, tell: 1.25, swing: 0.4, rest: 1.0, near: 14, reach: 32, dmg: 60, far: 30, waveReach: 80, waveDmg: 30 },
 };
 const LEVELS = [
-  { name: '打倒大王', time: 180, gold: 70, kingHp: 8000, stars: [90, 130], raidFirst: 40, raidEvery: 22 },
-  { name: '救回第三軍', time: 210, gold: 100, kingHp: 15000, stars: [95, 140], cages: true, castles: true, raidFirst: 52, raidEvery: 26 },
+  { name: '打倒大王', time: 180, gold: 70, kingHp: 8000, stars: [90, 130] },
+  { name: '救回第三軍', time: 210, gold: 100, kingHp: 15000, stars: [95, 140], cages: true, third: true, castles: true },
+  { name: '保衛農田', time: 210, gold: 120, kingHp: 18000, stars: [80, 125], third: true, castles: true, farms: 3, raidFirst: 10, raidEvery: 17 },
 ];
 
 function newGame(level = 0) {
@@ -32,13 +33,13 @@ function newGame(level = 0) {
   return {
     level, t: 0, over: null, gold: lv.gold, time: lv.time,
     cages: lv.cages ? [-1, 1].map(side => ({ side, hp: RULES.cageHp })) : [],     // 還沒打開的牢籠
-    farms: 1, seq: 0, units: [], shots: [], ev: [], bombs: [], why: '', raiders: [], raidT: lv.raidFirst,
+    farms: lv.farms || 1, seq: 0, units: [], shots: [], ev: [], bombs: [], why: '', raiders: [], raidT: lv.raidFirst || 0,
     castles: lv.castles ? [-1, 1].map(side => ({ side, hp: RULES.castleHp })) : [], bombT: RULES.bomb.first,   // 我方城堡
     king: { hp: lv.kingHp, max: lv.kingHp, face: -1, mode: 'idle', t: k.idle, n: 0, wave: false },
   };
 }
 
-const hasThird = g => LEVELS[g.level].cages && !g.cages.length;
+const hasThird = g => LEVELS[g.level].third && !g.cages.length;
 const cheering = g => g.units.some(u => u.type === 'flag');
 function spawn(g, type, side, fl) {
   const u = RULES.units[type], id = ++g.seq;
@@ -81,7 +82,7 @@ function whack(g, id) {                      // 點小王兵
   return true;
 }
 function raid(g, dt) {
-  const R = RULES.raid;
+  const R = RULES.raid; if (!LEVELS[g.level].raidEvery) return;
   if ((g.raidT -= dt) <= 0) {
     g.raidT = LEVELS[g.level].raidEvery;
     const n = g.king.hp < g.king.max / 2 ? R.rageCount : R.count;
@@ -158,7 +159,7 @@ function update(g, dt) {
       g.bombs.push({ side: k.face, d: 12, pow: rage ? B.ragePow : B.pow, met: [] }); g.bombT = rage ? B.rageEvery : B.every;
       k.mode = 'rest'; k.t = K.rest; g.ev.push({ e: 'lob', side: k.face });
     } else if (k.mode === 'idle') {
-      const see = LEVELS[g.level].cages ? K.waveReach : 62;
+      const see = LEVELS[g.level].third ? K.waveReach : 62;
       const c = [-1, 1, 0].map(s => [s, g.units.filter(u => u.side === s && u.d < see).length]), top = Math.max(...c.map(x => x[1]));
       if (!top) k.t = 0.3;
       else {
