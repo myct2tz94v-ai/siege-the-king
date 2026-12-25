@@ -44,6 +44,7 @@ function noise(len, vol, freq, delay = 0) {
 const SFX = {
   deploy: () => tone(330, 660, .12, 'triangle', .16), farm: () => { tone(660, 660, .08, 'triangle', .15); tone(990, 990, .16, 'triangle', .15, .08); },
   clang: () => { tone(880, 620, .16, 'square', .05); noise(.08, .15, 4000); }, free: () => [523, 784, 1047].forEach((f, i) => tone(f, f, .2, 'triangle', .16, i * .09)),
+  raid: () => [330, 294, 330, 247].forEach((f, i) => tone(f, f, .1, 'square', .05, i * .1)), whack: () => { tone(520, 130, .1, 'square', .07); noise(.06, .15, 2500); },
   no: () => tone(170, 120, .14, 'square', .05), hit: () => tone(240, 90, .07, 'square', .035), sneak: () => tone(700, 260, .09, 'square', .05),
   shoot: () => tone(900, 240, .13, 'sawtooth', .04), tell: () => { tone(120, 260, .5, 'sawtooth', .07); }, swing: () => { noise(.35, .4, 1800); tone(150, 40, .3, 'sine', .3); },
   down: () => noise(.18, .18, 900), boom: () => { noise(1.6, .8, 700); tone(110, 25, 1.3, 'sine', .4); }, 
@@ -56,6 +57,8 @@ const gy = () => H * .8;                                     // 大王站的地�
 const cageX = s => W / 2 + s * (46 * S + (W / 2 - 40 * S) * RULES.cageAt / 100 * 1.02), cageY = () => gy() - 34 * S;
 const ux = u => u.side === 0 ? W / 2 + u.fl * lerp(50 + u.lane * 34, 128, u.d / 100) * S : W / 2 + u.side * (46 * S + (W / 2 - 40 * S) * u.d / 100 * 1.02);
 const castleX = s => W / 2 + s * (W / 2 - Math.min(40 * S, 46)), castleY = () => gy() - 26 * S;
+const farmX = i => (i + 1) / 6 * W, rx = r => lerp(W / 2 + r.from * 50 * S, farmX(r.farm) - 26 * S * rdir(r), clamp(r.p)), ry = r => lerp(gy() + 6 * S, H - 8 * S, clamp(r.p));
+const rdir = r => farmX(r.farm) > W / 2 + r.from * 50 * S ? 1 : -1;
 const uy = u => u.side === 0 ? lerp(gy() - (14 + u.lane * 26) * S, H * .6 + 14 * S, u.d / 100) : gy() - 26 * S + u.lane * Math.min(H * .16, 86 * S);
 function resize() {
   const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
@@ -147,7 +150,7 @@ function drawFx(dt) {
 
 // ---------- 提示：每種只出現一次 ----------
 let hintT = 0;
-function hint(id, txt, sec = 4) { if (seen[id]) return; seen[id] = 1; $('hint').textContent = txt; hintT = sec; }
+function hint(id, txt, sec = 4) { if (seen[id]) return; seen[id] = 1; $('hint').textContent = txt; $('hint').classList.toggle('up', id === 'raid'); hintT = sec; }
 function call(sel, on) { document.querySelectorAll(sel).forEach(e => e.classList.toggle('call', on)); }
 
 function handle(e) {
@@ -172,6 +175,9 @@ function handle(e) {
     hint(e.side ? 'tell' : 'turn', !e.side ? '大王轉身了！快從兩邊偷襲' : e.side < 0 ? '大王看左邊！快從右邊偷襲' : '大王看右邊！快從左邊偷襲', 4.5);
     if (e.wave) hint('wave', '大王生氣了！會丟出爆炸波', 3.5);
   }
+  if (e.e === 'raid') { play('raid'); word('小的們，去搶農田！', W / 2, gy() - 250 * S, '#6a3fb0', 24); hint('raid', '小王兵要砍農田！用手指點牠們', 5); }
+  if (e.e === 'whack') { const r = whacked; play('whack'); puff(r.x, r.y - 24 * S, e.out ? 9 : 3, e.out ? '#d9b8ff' : '#fffdf6'); if (e.out) word('趕跑了 +' + RULES.raid.reward, clamp(r.x, 60 * S, W - 60 * S), r.y - 60 * S, '#1c6b38', 20); }
+  if (e.e === 'ruin') { play('down'); shake = .3; const x = farmX(e.farm); puff(x, H - 24 * S, 12, '#7ccf5a'); word(e.last ? '錢被搶走了！' : '農夫被嚇跑了！', clamp(x, 80 * S, W - 80 * S), H - 70 * S, RED, 22); }
   if (e.e === 'aim') { play('tell'); hint('bomb', `大王要炸${e.side < 0 ? '左' : '右'}邊城堡！派兵去擋炸彈`, 4.5); word('危險！', clamp(castleX(e.side), 48 * S, W - 48 * S), castleY() - 172 * S, RED, 26); }
   if (e.e === 'lob') { play('swing'); }
   if (e.e === 'block') { const u = { side: e.side, d: e.d, lane: .35 }; play('down'); puff(ux(u), uy(u) - 20 * S, 12, '#ff9a4d'); word('擋住了！', clamp(ux(u), 60 * S, W - 60 * S), uy(u) - 90 * S, '#1c6b38', 26); }
@@ -227,7 +233,7 @@ function draw(dt) {
   // 農田：每個農夫一塊
   const fh = Math.min(H * .16, 74 * S);
   for (let i = 0; i < g.farms; i++) {
-    const m = (i + 1) / 6 * W, bounce = !calm && scene === 'play' ? Math.abs(Math.sin(now * 3 + i)) * 2 * S : 0;
+    const m = farmX(i), bounce = !calm && scene === 'play' ? Math.abs(Math.sin(now * 3 + i)) * 2 * S : 0;
     classic ? pic('field', m, H - 4 * S, fh + bounce) : Art.farm(c, m, H - 5 * S, fh / 104, calm || paused ? 0 : now, i);
     if (scene === 'play' && !paused && Math.random() < dt * .9) fx.push({ k: 'puff', x: m, y: H - fh, vx: 0, vy: -50 * S, r: 5 * S, t: 0, life: .6, col: '#ffde59' });
   }
@@ -268,6 +274,14 @@ function draw(dt) {
 
   for (const b of g.bombs) { const u = { side: b.side, d: b.d, lane: .35 }, x = ux(u); shadow(x, uy(u), 22 * S); Art.bomb(c, x, uy(u) - (calm ? 0 : Math.abs(Math.sin(b.d * .22)) * 9 * S), S * (b.pow > 60 ? 1 : .75), b.d * .16 * b.side, now); }
   if (scene === 'play' && k.mode === 'lob') Art.bomb(c, W / 2 + k.face * 92 * S, y - (205 + 8 * Math.sin(now * 14)) * S, S * 1.15, 0, now);
+
+  for (const r of g.raiders) {                                  // 小王兵畫在最前面，才點得到
+    if (r.p < 0) continue;
+    const x = rx(r), yy = ry(r), chop = r.p >= 1, z = .62 * S;
+    shadow(x, yy, 18 * S); Art.unit(c, 'imp', 0, chop ? 'a' + (now * 9 % 5 | 0) : calm ? 'i0' : 'w' + ((now * 14 + r.id * 3 | 0) % 8), x, yy - (r.hit ? 10 * S : 0), z, rdir(r), r.hit ? -.35 * rdir(r) : 0);
+    if (chop) { const w = 40 * S, t = yy - 78 * S; c.fillStyle = INK; c.fillRect(x - w / 2 - 2, t - 2, w + 4, 7 * S + 4); c.fillStyle = '#ff5a3c'; c.fillRect(x - w / 2, t, w * clamp(r.t / RULES.raid.chop), 7 * S); if (Math.random() < dt * 9) fx.push({ k: 'puff', x: farmX(r.farm), y: H - 20 * S, vx: (Math.random() - .5) * 60 * S, vy: -50 * S, r: 5 * S, t: 0, life: .4, col: '#7ccf5a' }); }
+    const q = calm ? 0 : Math.sin(now * 8) * 4 * S, ty = yy - (chop ? 86 : 74) * S + q; c.fillStyle = '#ffde59'; c.strokeStyle = INK; c.lineWidth = 2.5 * S; c.lineJoin = 'round'; c.beginPath(); c.moveTo(x - 9 * S, ty - 12 * S); c.lineTo(x + 9 * S, ty - 12 * S); c.lineTo(x, ty); c.closePath(); c.fill(); c.stroke();
+  }
 
   for (const s of g.shots) {
     const a = { side: s.side, d: s.from, lane: s.lane }, x0 = ux(a), y0 = uy(a) - 50 * S, jail = g.cages.some(q => q.side === s.side), x1 = jail ? cageX(s.side) : W / 2 + s.side * 30 * S, y1 = jail ? cageY() - 45 * S : y - 130 * S, dir = -s.side;
@@ -361,6 +375,14 @@ for (const [id, side] of [['left', -1], ['right', 1], ['third', 0]]) TEAM[side].
   press(b, () => send(u, side)); $(id).append(b);
 });
 press($('hire'), hire);
+let whacked = { x: 0, y: 0 };
+function poke(r) { whacked = { x: rx(r), y: ry(r) }; whack(g, r.id); }
+cv.addEventListener('pointerdown', e => {                       // 點小王兵，手指粗也點得到
+  if (scene !== 'play' || paused) return;
+  const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, reach = Math.max(38, 44 * S);
+  const near = g.raiders.filter(r => r.p >= 0).map(r => [Math.hypot(rx(r) - x, ry(r) - 28 * S - y), r]).sort((a, b) => a[0] - b[0])[0];
+  if (near && near[0] < reach) poke(near[1]);
+});
 function look() {
   $('game').classList.toggle('classic', classic); $('style').textContent = classic ? '換成美化風' : '換成手繪原圖風';
   document.querySelectorAll('.unit').forEach(b => { const s = b.closest('#left') ? -1 : b.closest('#third') ? 0 : 1, n = RULES.units[b.dataset.u].name, m = classic ? n : Art.NAME[s][b.dataset.u]; b.querySelector('span').textContent = m; b.title = `${m}・${n}`; });
@@ -371,7 +393,7 @@ $('style').onclick = () => { classic = !classic; look(); try { localStorage.sieg
 addEventListener('keydown', e => {
   if (e.repeat || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase();
   for (const s of [-1, 1, 0]) { const i = KEYS[s].indexOf(k); if (i >= 0) send(TEAM[s][i], s); }
-  if (k === 'f') hire(); if (k === 'escape') setPause(!paused);
+  if (k === 'f') hire(); if (k === 'g' && scene === 'play' && !paused) { const r = g.raiders.filter(r => r.p >= 0).sort((a, b) => b.p - a.p)[0]; if (r) poke(r); } if (k === 'escape') setPause(!paused);
 });
 $('go').onclick = () => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} paused ? setPause(false) : start(); };
 $('again').onclick = start;
@@ -393,7 +415,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 const ro = new ResizeObserver(resize); ro.observe($('stage'));
 function boot(d) {
   setLevel(lv);
-  if (d?.g?.king && !d.g.over && d.g.castles) { setLevel(d.g.level); g = d.g; seen = d.seen || {}; $('cover').hidden = true; setScene('play'); setPause(true); }
+  if (d?.g?.king && !d.g.over && d.g.raiders) { setLevel(d.g.level); g = d.g; seen = d.seen || {}; $('cover').hidden = true; setScene('play'); setPause(true); }
   resize(); requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;

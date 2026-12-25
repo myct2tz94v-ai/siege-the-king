@@ -168,10 +168,20 @@ const Art = (() => {
     k = c; k.save(); k.translate(x, y); k.scale(s, s); k.lineJoin = k.lineCap = 'round'; halo(0, -22, 52, '#ff7a2b', .7);
     at(0, -22, rot, () => { ball(0, 0, 22, '#3c3a55', '#201d36', 3.6); L('M-12 -9Q-8 -15 -1 -16', '#8d8ab0', 4); P('M-7 -28L7 -28L7 -20L-7 -20z', '#8d8ab0', '#5d5a80', 3); L('M0 -28Q4 -38 13 -36', '#e9c48a', 4); flame(14, -36, .75 + Math.sin(t * 20) * .1); L('M-10 0L-3 3M10 0L3 3', '#ff5a3c', 4); L('M-6 11Q0 6 6 11', '#ff5a3c', 3); }); k.restore();
   }
-  const DRAW = { knight, flag: flagman, sword: swordman, spear: spearman, bow: wagon, beast };
+  // 小王兵：跟大王一樣方頭紅頭帶，拿斧頭來砍農田
+  function imp(side, o) {
+    const w = o.p == null ? 0 : Math.sin(o.p * TAU), a = o.a == null ? -.5 : -1.3 + o.a * 2.2;
+    leg(-9 - w * 9, Math.max(0, w) * -5, w * .35, '#38246e', '#241650'); leg(9 + w * 9, Math.max(0, -w) * -5, -w * .35, '#38246e', '#241650');
+    P('M-17 -42L17 -42L19 -15L-19 -15z', '#8a5bd0', '#5b3f9e'); P('M-18 -24L18 -24L19 -17L-19 -17z', GOLD, GOLD2, 2.6);
+    P('M-24 -84L-34 -102L-14 -90z', '#fff1c4', '#d9b877', 3); P('M22 -86L32 -102L12 -90z', '#fff1c4', '#d9b877', 3);
+    P('M-27 -90L27 -90L25 -42L-25 -42z', '#c79bf0', '#9a68cf'); P('M-28 -80L28 -80L28 -69L-28 -69z', '#e01f2d', '#9c1220', 3);
+    eyes(2, -59, '#8a1020', 14); P('M-2 -49L20 -49L17 -44L1 -44z', '#fff', 0, 2.6);
+    at(24, -30, a, () => { P('M-2.500 12L-2.500 -40L2.500 -40L2.500 12z', WOOD, WOOD2, 2.8); P('M0 -44C10 -50 20 -46 24 -38C22 -28 12 -22 0 -26z', '#dfe5f2', '#97a4c2', 3); ball(0, 0, 6.5, '#c79bf0', '#9a68cf', 3); });
+  }
+  const DRAW = { imp, knight, flag: flagman, sword: swordman, spear: spearman, bow: wagon, beast };
   const NAME = { '-1': { sword: '忍者', spear: '槍忍', bow: '連弩車', beast: '靈狼' }, 1: { sword: '炎武士', spear: '槍將', bow: '火弩車', beast: '炎獅' }, 0: { knight: '盾騎士', flag: '旗手' } };
   // 畫一次就存起來，手機上同時幾十個角色也不會卡
-  const BOX = { knight: [-78, -136, 214, 152], flag: [-78, -160, 160, 176], sword: [-78, -136, 214, 152], spear: [-80, -136, 212, 152], bow: [-112, -128, 214, 144], beast: [-128, -186, 284, 208], farm: [-64, -92, 128, 98], shot: [-50, -32, 106, 64] };
+  const BOX = { imp: [-52, -110, 130, 124], knight: [-78, -136, 214, 152], flag: [-78, -160, 160, 176], sword: [-78, -136, 214, 152], spear: [-80, -136, 212, 152], bow: [-112, -128, 214, 144], beast: [-128, -186, 284, 208], farm: [-64, -92, 128, 98], shot: [-50, -32, 106, 64] };
   let cache = {}, res = 1;
   function baked(id, box, paint) {
     if (cache[id]) return cache[id];

@@ -83,3 +83,5 @@ h1{margin:0 0 6px;font-size:clamp(40px,9vmin,64px);line-height:1.1;font-weight:4
 #third:not(.locked) #lock,#third.locked .unit{display:none}
 @media(max-aspect-ratio:1/1){.two #farm{flex-wrap:wrap}.two #third{order:3;flex:1 0 100%;min-height:52px}#third .unit{flex:1 1 0}}
 @media(max-height:460px){.two #farm{gap:6px}#third .unit{min-height:44px;flex-basis:104px;grid-template-columns:36px auto;font-size:13px}#third .unit canvas,#third .unit img{height:38px}#card h1{font-size:34px}#levels{margin-bottom:8px}#go,#again,#next{min-height:48px;font-size:21px}#next{margin-bottom:6px}#style{margin-top:4px}.two #gold small{display:none}}
+#hint.up{top:62px!important;bottom:auto!important}
+#view{touch-action:none}

@@ -18,11 +18,13 @@ const RULES = {
   // 大王滾炸彈打我方城堡：碰到小兵會被擋下，威力扣掉小兵的血量，剩下的才砸到城堡
   bomb: { first: 28, every: 12, rageEvery: 8.5, tell: 1.5, pow: 110, ragePow: 150, speed: 21 },
   castleHp: 330,
+  // 小王兵：跑去砍農田，玩家用手指點牠們就能趕走。砍完一塊田就少一個農夫（最後一塊不會被砍掉，改成搶錢）
+  raid: { count: 2, rageCount: 3, run: 5, chop: 3.5, taps: 2, steal: 30, reward: 5 },
   king: { idle: 1.3, tell: 1.25, swing: 0.4, rest: 1.0, near: 14, reach: 32, dmg: 60, far: 30, waveReach: 80, waveDmg: 30 },
 };
 const LEVELS = [
-  { name: '打倒大王', time: 180, gold: 70, kingHp: 8000, stars: [90, 130] },
-  { name: '救回第三軍', time: 210, gold: 100, kingHp: 15000, stars: [95, 140], cages: true, castles: true },
+  { name: '打倒大王', time: 180, gold: 70, kingHp: 8000, stars: [90, 130], raidFirst: 40, raidEvery: 22 },
+  { name: '救回第三軍', time: 210, gold: 100, kingHp: 15000, stars: [95, 140], cages: true, castles: true, raidFirst: 52, raidEvery: 26 },
 ];
 
 function newGame(level = 0) {
@@ -30,7 +32,7 @@ function newGame(level = 0) {
   return {
     level, t: 0, over: null, gold: lv.gold, time: lv.time,
     cages: lv.cages ? [-1, 1].map(side => ({ side, hp: RULES.cageHp })) : [],     // 還沒打開的牢籠
-    farms: 1, seq: 0, units: [], shots: [], ev: [], bombs: [], why: '',
+    farms: 1, seq: 0, units: [], shots: [], ev: [], bombs: [], why: '', raiders: [], raidT: lv.raidFirst,
     castles: lv.castles ? [-1, 1].map(side => ({ side, hp: RULES.castleHp })) : [], bombT: RULES.bomb.first,   // 我方城堡
     king: { hp: lv.kingHp, max: lv.kingHp, face: -1, mode: 'idle', t: k.idle, n: 0, wave: false },
   };
@@ -72,6 +74,31 @@ function strike(g, dmg, side, type) {        // 牢籠還在就先打牢籠
   if (cheering(g)) dmg *= RULES.cheer;
   g.cages.some(c => c.side === side) ? hurtCage(g, dmg, side) : hurtKing(g, dmg, side, type);
 }
+function whack(g, id) {                      // 點小王兵
+  const r = g.raiders.find(r => r.id === id); if (!r || g.over) return false;
+  r.hp--; r.hit = .25; g.ev.push({ e: 'whack', id, out: r.hp <= 0 });
+  if (r.hp <= 0) { g.raiders = g.raiders.filter(x => x !== r); g.gold += RULES.raid.reward; }
+  return true;
+}
+function raid(g, dt) {
+  const R = RULES.raid;
+  if ((g.raidT -= dt) <= 0) {
+    g.raidT = LEVELS[g.level].raidEvery;
+    const n = g.king.hp < g.king.max / 2 ? R.rageCount : R.count;
+    for (let i = 0; i < n; i++) g.raiders.push({ id: ++g.seq, p: -i * .16, from: i % 2 ? 1 : -1, farm: Math.max(0, g.farms - 1 - i), t: 0, hp: R.taps, hit: 0 });
+    g.ev.push({ e: 'raid' });
+  }
+  for (const r of g.raiders) {
+    r.hit = Math.max(0, r.hit - dt); r.farm = Math.min(r.farm, g.farms - 1);
+    if (r.hit) continue;                     // 被點到會停一下
+    if (r.p < 1) { r.p = Math.min(1, r.p + dt / R.run); continue; }
+    if ((r.t += dt) < R.chop) continue;
+    r.done = true; const last = g.farms <= 1;
+    if (last) g.gold = Math.max(0, g.gold - R.steal); else g.farms--;
+    g.ev.push({ e: 'ruin', farm: r.farm, last });
+  }
+  g.raiders = g.raiders.filter(r => !r.done);
+}
 function hurtKing(g, dmg, side, type) {
   const k = g.king, sneak = k.face !== side;
   if (g.over) return;
@@ -86,6 +113,7 @@ function update(g, dt) {
   if (g.over) return;
   g.t += dt;
   g.gold += g.farms * RULES.farmIncome * dt;
+  raid(g, dt);
 
   for (const u of [...g.units]) {
     const r = RULES.units[u.type], stop = g.cages.some(c => c.side === u.side) ? Math.min(92, RULES.cageAt + u.stop) : u.stop;
